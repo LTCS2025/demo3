@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LTCS – generator</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/mustache@4.2.0/mustache.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>Generator umowy</h1>
+    <div class="grid">
+      <form id="form">
+        <label>Typ umowy</label>
+        <select name="template" id="template">
+          <option value="NDA">NDA (poufność)</option>
+          <option value="ZLECENIE">Umowa zlecenia (prosta)</option>
+          <option value="USLUGI">Umowa o świadczenie usług (B2B)</option>
+        </select>
+
+        <label>Data</label><input name="date" type="date" required>
+        <label>Strona A – nazwa</label><input name="party_a_name" required>
+        <label>Strona A – adres</label><input name="party_a_addr" required>
+        <label>Strona A – NIP</label><input name="party_a_nip" required>
+        <label>Strona B – nazwa</label><input name="party_b_name" required>
+        <label>Strona B – adres</label><input name="party_b_addr" required>
+        <label>Strona B – NIP/PESEL</label><input name="party_b_nip" required>
+
+        <div id="nda-fields">
+          <label>Przedmiot rozmów</label><input name="subject">
+          <label>Czas trwania poufności (mies.)</label><input name="term_months" type="number" value="24" min="1">
+          <label>Kara umowna (PLN)</label><input name="penalty_pln" type="number" value="20000" min="0">
+          <label>Jurysdykcja</label><input name="jurisdiction" value="Warszawa">
+        </div>
+
+        <div id="zlec-fields" style="display:none">
+          <label>Przedmiot zlecenia</label><input name="work_subject">
+          <label>Termin wykonania</label><input name="work_deadline" placeholder="np. 2025-12-31">
+          <label>Harmonogram (opcjonalnie)</label><input name="work_milestones" placeholder="np. etapy co 2 tyg.">
+          <label>Wynagrodzenie (PLN)</label><input name="fee_amount" type="number" value="5000" min="0">
+          <label>Rodzaj wynagrodzenia</label><input name="fee_type" value="ryczałt">
+          <label>Termin płatności</label><input name="fee_due" placeholder="np. 14 dni od odbioru">
+          <label>Poprawki (dni)</label><input name="fix_days" type="number" value="7" min="0">
+          <label>Okres poufności (mies.)</label><input name="term_months" type="number" value="24" min="1">
+          <label>Jurysdykcja</label><input name="jurisdiction" value="Warszawa">
+        </div>
+
+        <div id="svc-fields" style="display:none">
+          <label>Zakres usług</label><input name="service_scope" placeholder="np. doradztwo/analiza/utrzymanie">
+          <label>Okres od</label><input name="term_from" placeholder="YYYY-MM-DD">
+          <label>Okres do</label><input name="term_to" placeholder="YYYY-MM-DD (lub 'do odwołania')">
+          <label>Wynagrodzenie (PLN)</label><input name="fee_amount" type="number" value="8000" min="0">
+          <label>Rodzaj wynagrodzenia</label><input name="fee_type" value="ryczałt/miesięczne">
+          <label>Fakturowanie</label><input name="invoicing_cycle" value="miesięcznie do 5. dnia następnego miesiąca">
+          <label>Termin płatności</label><input name="payment_terms" value="14 dni od daty faktury">
+          <label>IP – postanowienia</label><input name="ip_clause" value="przeniesienie majątkowych praw autorskich po zapłacie">
+          <label>Poufność (mies.)</label><input name="conf_months" type="number" value="24" min="1">
+          <label>Limit odpowiedzialności</label><input name="liability_cap" value="do wysokości 100% wynagrodzenia">
+          <label>Warunki SLA</label><input name="sla_terms" value="reakcja 24h, usunięcie krytyczne 72h">
+          <label>Okres wypowiedzenia (dni)</label><input name="termination_days" type="number" value="30" min="0">
+          <label>Jurysdykcja</label><input name="jurisdiction" value="Warszawa">
+        </div>
+
+        <label>Załączniki (opcjonalnie)</label><input id="attachments" type="file" multiple>
+        <div class="small">Obsługiwane: PDF, obrazy, TXT (w demie pliki nie są wysyłane na serwer – zapisujemy tylko metadane i, w razie obrazów, miniatury do PDF).</div>
+        <div class="actions">
+          <button class="btn" type="submit">Generuj</button>
+          <a class="btn secondary" href="index.html">Powrót</a>
+        </div>
+      </form>
+
+      <div>
+        <h3>Podgląd</h3>
+        <div id="preview" class="preview">Wybierz typ umowy i uzupełnij pola.</div>
+        <label>Załączniki (opcjonalnie)</label><input id="attachments" type="file" multiple>
+        <div class="small">Obsługiwane: PDF, obrazy, TXT (w demie pliki nie są wysyłane na serwer – zapisujemy tylko metadane i, w razie obrazów, miniatury do PDF).</div>
+        <div class="actions">
+          <button id="go-to-review" class="btn tertiary" disabled>Przejdź do przeglądu ryzyk</button>
+          <button id="download-doc" class="btn" disabled>Pobierz TXT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TEMPLATES = {
+      NDA: `UMOWA O ZACHOWANIU POUFNOŚCI (NDA)
+
+Zawarta w dniu {{date}} pomiędzy:
+1) {{party_a_name}}, z siedzibą: {{party_a_addr}}, NIP: {{party_a_nip}} ("Strona A"),
+2) {{party_b_name}}, z siedzibą: {{party_b_addr}}, NIP: {{party_b_nip}} ("Strona B").
+
+§1. Przedmiot
+Strony zamierzają prowadzić rozmowy dotyczące {{subject}}. W związku z tym mogą ujawnić informacje poufne.
+
+§2. Informacje poufne
+Informacjami poufnymi są wszelkie informacje techniczne, handlowe, prawne ujawnione w trakcie współpracy.
+
+§3. Obowiązki
+Strony zobowiązują się do zachowania poufności przez okres {{term_months}} miesięcy.
+
+§4. Wyłączenia
+Obowiązek poufności nie dotyczy informacji: (i) publicznie znanych; (ii) ujawnionych zgodnie z prawem.
+
+§5. Kary umowne
+Naruszenie może skutkować odpowiedzialnością odszkodowawczą do kwoty {{penalty_pln}} PLN.
+
+§6. Prawo właściwe i sąd
+Prawem właściwym jest prawo polskie. Spory rozstrzyga sąd właściwy dla {{jurisdiction}}.
+
+PODPISY:
+__________________________  __________________________
+{{party_a_name}}            {{party_b_name}}
+`,
+      ZLECENIE: `UMOWA ZLECENIA (prosta)
+
+Zawarta w dniu {{date}} pomiędzy:
+1) {{party_a_name}}, z siedzibą/adresem: {{party_a_addr}}, NIP: {{party_a_nip}} ("Zleceniodawca"),
+2) {{party_b_name}}, z siedzibą/adresem: {{party_b_addr}}, NIP/PESEL: {{party_b_nip}} ("Zleceniobiorca").
+
+§1. Przedmiot
+Zleceniodawca zleca, a Zleceniobiorca zobowiązuje się wykonać: {{work_subject}}.
+
+§2. Termin
+Termin wykonania: {{work_deadline}}. Częściowy harmonogram (opcjonalnie): {{work_milestones}}.
+
+§3. Wynagrodzenie
+Wynagrodzenie: {{fee_amount}} PLN ({{fee_type}}). Płatne do {{fee_due}} na rachunek Zleceniobiorcy.
+
+§4. Odpowiedzialność
+Zleceniobiorca ponosi odpowiedzialność za należyte wykonanie zlecenia; poprawki w terminie {{fix_days}} dni.
+
+§5. Poufność
+Zleceniobiorca zachowa poufność informacji uzyskanych w związku z realizacją zlecenia przez okres {{term_months}} miesięcy.
+
+§6. Prawo i sąd
+Prawem właściwym jest prawo polskie. Spory rozstrzyga sąd właściwy dla {{jurisdiction}}.
+
+PODPISY:
+__________________________  __________________________
+{{party_a_name}}            {{party_b_name}}
+`,
+      USLUGI: `UMOWA O ŚWIADCZENIE USŁUG (B2B – prosta)
+
+Zawarta w dniu {{date}} pomiędzy:
+1) {{party_a_name}}, z siedzibą/adresem: {{party_a_addr}}, NIP: {{party_a_nip}} ("Zamawiający"),
+2) {{party_b_name}}, z siedzibą/adresem: {{party_b_addr}}, NIP/PESEL: {{party_b_nip}} ("Wykonawca").
+
+§1. Zakres usług
+Wykonawca zobowiązuje się świadczyć usługi: {{service_scope}}.
+
+§2. Czas trwania
+Umowa obowiązuje od {{term_from}} do {{term_to}} (lub do wykonania zleconych prac). Okres wypowiedzenia: {{termination_days}} dni.
+
+§3. Wynagrodzenie i rozliczenia
+Wynagrodzenie: {{fee_amount}} PLN ({{fee_type}}), fakturowanie: {{invoicing_cycle}}, termin płatności: {{payment_terms}}.
+
+§4. Prawa własności intelektualnej
+Strony uzgadniają, że: {{ip_clause}}.
+
+§5. Poufność i dane osobowe
+Wykonawca zachowuje poufność przez {{conf_months}} miesięcy; jeżeli przetwarzane są dane osobowe, strony zawrą odrębną umowę powierzenia.
+
+§6. Odpowiedzialność i SLA
+Odpowiedzialność Wykonawcy ograniczona do: {{liability_cap}}; parametry jakości/usług (SLA): {{sla_terms}}.
+
+§7. Podwykonawcy
+Dopuszczalni po uprzedniej zgodzie Zamawiającego (nie zwalnia z odpowiedzialności).
+
+§8. Prawo i sąd
+Prawem właściwym jest prawo polskie. Spory rozstrzyga sąd właściwy dla {{jurisdiction}}.
+
+PODPISY:
+__________________________  __________________________
+{{party_a_name}}            {{party_b_name}}
+`
+    };
+    const form = document.getElementById('form');
+    const preview = document.getElementById('preview');
+    const goReview = document.getElementById('go-to-review');
+    const dlBtn = document.getElementById('download-doc');
+    const sel = document.getElementById('template');
+
+    // Attachments handling
+    const inputAtt = document.getElementById('attachments');
+    let attMeta = [];
+    inputAtt.addEventListener('change', async () => {
+      attMeta = [];
+      const files = Array.from(inputAtt.files || []);
+      for (const f of files) {
+        const meta = { name: f.name, size: f.size, type: f.type };
+        // For small images (<500KB), store base64 preview for potential embedding later
+        if (f.type.startsWith('image/') && f.size < 500*1024) {
+          const reader = new FileReader();
+          await new Promise((res,rej)=>{
+            reader.onload = () => { meta.preview = reader.result; res(); };
+            reader.onerror = rej; reader.readAsDataURL(f);
+          });
+        }
+        attMeta.push(meta);
+      }
+    });
+
+
+    function toggleFields(){
+      const v = sel.value;
+      document.getElementById('nda-fields').style.display = v==='NDA' ? 'block' : 'none';
+      document.getElementById('zlec-fields').style.display = v==='ZLECENIE' ? 'block' : 'none';
+      document.getElementById('svc-fields').style.display  = v==='USLUGI' ? 'block' : 'none';
+    }
+    sel.addEventListener('change', toggleFields);
+    toggleFields();
+
+    form.addEventListener('submit', (e)=>{
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(form));
+
+      // Build attachments text (bullet list)
+      let attachmentsText = "- brak -";
+      if (attMeta && attMeta.length) {
+        attachmentsText = attMeta.map((m,i)=> (i+1)+") "+m.name+" ("+ (m.type||'plik') +", "+Math.round(m.size/1024)+" KB)").join("\n");
+      }
+      data.attachments = attachmentsText;
+
+      const tmpl = TEMPLATES[data.template] || TEMPLATES.NDA;
+      const out = Mustache.render(tmpl, data);
+      preview.textContent = out;
+      goReview.disabled = false;
+      dlBtn.disabled = false;
+      localStorage.setItem('ltcs_doc_text', out);
+      localStorage.setItem('ltcs_doc_meta', JSON.stringify(data));
+      localStorage.setItem('ltcs_attachments', JSON.stringify(attMeta||[]));
+      localStorage.setItem('ltcs_doc_type', data.template);
+    });
+
+    dlBtn.addEventListener('click', ()=>{
+      const blob = new Blob([preview.textContent], {type:'text/plain;charset=utf-8'});
+      const a = document.createElement('a');
+      const type = localStorage.getItem('ltcs_doc_type') || 'NDA';
+      a.href = URL.createObjectURL(blob);
+      a.download = type==='ZLECENIE' ? 'Umowa_zlecenia_LTCS.txt' : (type==='USLUGI' ? 'Umowa_uslugi_LTCS.txt' : 'NDA_LTCS.txt');
+      a.click();
+    });
+
+    goReview.addEventListener('click', ()=>{
+      window.location.href = 'review.html';
+    });
+  </script>
+</body>
+</html>

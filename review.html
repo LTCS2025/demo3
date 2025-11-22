@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LTCS – przegląd ryzyk</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div class="container">
+    <h1>Przegląd ryzyk prawnych (przed podpisaniem)</h1>
+    <p class="small">To przykładowa checklista do weryfikacji przed akceptacją dokumentu.</p>
+
+    <div id="risks" class="card"></div>
+
+    <label><input type="checkbox" id="ack"> Potwierdzam, że zapoznałem się z ryzykami i w razie potrzeby skonsultuję je.</label>
+    <div class="actions">
+      <button class="btn" id="go-sign" disabled>Akceptuję i przechodzę do podpisu</button>
+      <a class="btn secondary" href="generate.html">Wróć do generatora</a>
+    </div>
+  </div>
+
+  <script>
+    const type = localStorage.getItem('ltcs_doc_type') || 'NDA';
+    const meta = JSON.parse(localStorage.getItem('ltcs_doc_meta')||'{}');
+
+    const R = {
+      NDA: [
+        "Definicja informacji poufnych — czy nie jest zbyt szeroka/niejednoznaczna?",
+        "Wyłączenia z poufności — czy odpowiadają realiom (informacje publiczne, ujawnione zgodnie z prawem)?",
+        "Okres poufności = " + (meta.term_months || '—') + " mies. — czy to adekwatne do wartości informacji?",
+        "Kara umowna = " + (meta.penalty_pln || '—') + " PLN — sprawdź proporcjonalność (art. 484 k.c.).",
+        "Jurysdykcja = " + (meta.jurisdiction || '—') + " — czy właściwy sąd/państwo?",
+        "Dostęp do danych — kto jest upoważniony po stronie kontrahenta? RODO (powierzenie?)"
+      ],
+      ZLECENIE: [
+        "Ryzyko uznania stosunku za umowę o pracę (kierownictwo, czas/miejsce, podporządkowanie).",
+        "Podatki/ZUS — w tym zlecenie vs B2B dla osoby fizycznej.",
+        "Prawa autorskie — czy przeniesienie/licencja są uregulowane dla rezultatów?",
+        "Zakres i terminy — precyzja opisów, kryteria odbioru, poprawki (" + (meta.fix_days || '—') + " dni).",
+        "Wynagrodzenie i termin płatności = " + (meta.fee_amount || '—') + " PLN / " + (meta.fee_due || '—') + ".",
+        "RODO — czy konieczna umowa powierzenia danych?"
+      ],
+      USLUGI: [
+        "Zakres usług — czy nie jest zbyt ogólny? (" + (meta.service_scope || '—') + ").",
+        "Okres obowiązywania: " + (meta.term_from || '—') + " → " + (meta.term_to || '—') + "; wypowiedzenie " + (meta.termination_days || '—') + " dni.",
+        "SLA — czasy reakcji/usunięcia (" + (meta.sla_terms || '—') + ").",
+        "Limit odpowiedzialności = " + (meta.liability_cap || '—') + " — adekwatność do ryzyka/ubezpieczenia.",
+        "IP — przeniesienie/licencja: " + (meta.ip_clause || '—') + ".",
+        "Poufność " + (meta.conf_months || '—') + " mies. i RODO/powierzenie (jeśli dotyczy).",
+        "Podwykonawcy — zgoda i odpowiedzialność."
+      ]
+    };
+
+    const risks = R[type] || R.NDA;
+    const box = document.getElementById('risks');
+    const ul = document.createElement('ul');
+    risks.forEach(r => { const li = document.createElement('li'); li.textContent = r; ul.appendChild(li); });
+    // Generic attachment risks
+    const atts = JSON.parse(localStorage.getItem('ltcs_attachments')||'[]');
+    const extra = [
+      'Załączniki: czy nie zawierają danych osobowych wymagających powierzenia/RODO?',
+      'Załączniki: prawa autorskie/licencje – czy masz prawo je udostępnić?',
+      'Załączniki: czy nie zawierają tajemnicy przedsiębiorstwa stron trzecich?'
+    ];
+    extra.forEach(r => { const li = document.createElement('li'); li.textContent = r; ul.appendChild(li); });
+    box.appendChild(ul);
+
+    const ack = document.getElementById('ack');
+    const go = document.getElementById('go-sign');
+    ack.addEventListener('change', ()=>{ go.disabled = !ack.checked; });
+    go.addEventListener('click', ()=>{ window.location.href = 'sign.html'; });
+  </script>
+</body>
+</html>
